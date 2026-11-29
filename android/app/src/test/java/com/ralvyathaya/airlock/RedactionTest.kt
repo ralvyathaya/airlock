@@ -22,6 +22,15 @@ class RedactionTest {
         assertEquals(2, reviewed.replacements.size)
     }
 
+    @Test fun preservesGroupedAmountsWithCurrencyMarkers() {
+        val original = "Pay IDR 15.000.000, EUR 15 000 000, or 15 000 000 USD. Contact +62 812-3456-7890."
+
+        assertEquals(
+            "Pay IDR 15.000.000, EUR 15 000 000, or 15 000 000 USD. Contact [PHONE_1].",
+            redactContacts(original).text,
+        )
+    }
+
     @Test fun appliesOnlyExactLocalSuggestionsAndKeepsTerms() {
         val reviewed = redactContacts("Ann and Annex Studio. Ann is owed 2500. Pay on 2026-12-05. a@example.com")
         val result = applySuggestions(reviewed, listOf(

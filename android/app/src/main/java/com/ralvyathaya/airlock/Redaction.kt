@@ -8,12 +8,23 @@ private val emailPattern = Regex(
 private val phonePattern = Regex(
     """(?<![\p{L}\p{N}$€£])(?:\+\d{8,15}|(?:\+\d{1,3}[ .\-]?)?(?:\(\d{2,4}\)[ .\-]?|\d{2,4}[ .\-])\d{3,4}[ .\-]\d{3,4}|0\d{8,13})(?![\p{L}\p{N}])""",
 )
+private const val currencyMarker = """(?:\p{Sc}|(?i:\b(?:USD|IDR|EUR|GBP|AUD|CAD|SGD|THB|INR|JPY|CNY|MYR|PHP|NZD|HKD|CHF|AED|SAR|BRL|MXN|KRW|VND|TWD)\b))"""
+private val currencyBeforeNumber = Regex("""$currencyMarker[ \t]*$""")
+private val currencyAfterNumber = Regex("""^[ \t]*$currencyMarker""")
 
 private data class Match(val range: IntRange, val type: String, val original: String)
 
 internal fun redactContacts(original: String): Review {
     val emails = emailPattern.findAll(original).map { Match(it.range, "EMAIL", it.value) }
-    val phones = phonePattern.findAll(original).map { Match(it.range, "PHONE", it.value) }
+    val phones = phonePattern.findAll(original)
+        .filterNot { match ->
+            val start = match.range.first
+            val end = match.range.last + 1
+            val prefix = original.substring((start - 16).coerceAtLeast(0), start)
+            val suffix = original.substring(end, (end + 16).coerceAtMost(original.length))
+            currencyBeforeNumber.containsMatchIn(prefix) || currencyAfterNumber.containsMatchIn(suffix)
+        }
+        .map { Match(it.range, "PHONE", it.value) }
     return replaceMatches(Review(original, emptyList()), (emails + phones).toList())
 }
 

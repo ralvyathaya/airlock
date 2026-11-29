@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authenticated() {
+      return request.auth != null;
+    }
+
+    function owns(data) {
+      return authenticated() && data.ownerUid == request.auth.uid;
+    }
+
+    function isApprovedDocument(documentId, data) {
+      let fields = ['schemaVersion', 'id', 'ownerUid', 'title', 'sanitizedText',
+                    'redactionCount', 'status', 'approvedForSync', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.schemaVersion is int && data.schemaVersion == 1
+        && data.id == documentId
+        && data.title is string && data.title.size() > 0
+        && data.sanitizedText is string && data.sanitizedText.size() > 0
+        && data.redactionCount is int && data.redactionCount >= 0
+        && data.status == 'approved' && data.approvedForSync == true
+        && data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    match /documents/{documentId} {
+      // A retry transaction must be able to check whether this ID has been created.
+      allow get: if authenticated() && (resource == null || owns(resource.data));
+      allow list: if owns(resource.data);
+      allow create: if owns(request.resource.data) && isApprovedDocument(documentId, request.resource.data);
+    }
+  }
+}
