@@ -1,0 +1,15 @@
+.idea/
+*.iml
+.gradle/
+.kotlin/
+build/
+local.properties
+google-services.json
+.firebaserc
+.firebase/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.log
